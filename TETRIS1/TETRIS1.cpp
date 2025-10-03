@@ -3,14 +3,13 @@
 #include <conio.h>
 #include <windows.h>
 #include <ctime>
-#include <fstream>   // бібліотека для роботи з файлами
+#include <fstream>
 using namespace std;
 
-// Розміри ігрового поля
 const int WIDTH = 10;
 const int HEIGHT = 20;
 
-// Кольори (Windows Console)
+// Color definitions for console output
 enum Colors {
     BLACK = 0, BLUE = 1, GREEN = 2, CYAN = 3,
     RED = 4, MAGENTA = 5, YELLOW = 6, WHITE = 7,
@@ -19,10 +18,9 @@ enum Colors {
     LIGHTYELLOW = 14, BRIGHTWHITE = 15
 };
 
-// Робота з консоллю
 HANDLE hConsole = GetStdHandle(STD_OUTPUT_HANDLE);
 
-// Функція переміщення курсора у консоль
+// Function to move the console cursor to a given position
 void setCursor(int x, int y) {
     COORD coord;
     coord.X = x;
@@ -30,12 +28,13 @@ void setCursor(int x, int y) {
     SetConsoleCursorPosition(hConsole, coord);
 }
 
-// Координати точки (для фігур)
-struct Point {
+// Simple point class representing coordinates on the board
+class Point {
+public:
     int x, y;
 };
 
-// Опис усіх 7 фігур Тетрісу
+// Tetromino block definitions (shapes)
 vector<vector<Point>> tetromino = {
     {{0,0},{1,0},{0,1},{1,1}},       // O
     {{0,0},{-1,0},{1,0},{2,0}},      // I
@@ -46,24 +45,24 @@ vector<vector<Point>> tetromino = {
     {{0,0},{-1,0},{1,0},{1,1}}       // J
 };
 
-// Кольори для кожної фігури
+// Each shape has its own color
 int colors[7] = { YELLOW, CYAN, MAGENTA, GREEN, RED, LIGHTBLUE, LIGHTMAGENTA };
 
-// Клас фігури
-struct Shape {
-    vector<Point> blocks; // координати блоків відносно центру
-    int color;            // колір фігури
-    Point pos;            // позиція на полі
+// Shape class represents a falling tetromino
+class Shape {
+public:
+    vector<Point> blocks; // relative block positions
+    int color;            // shape color
+    Point pos;            // current position on board
 
-    // Конструктор (створює випадкову фігуру)
     Shape() {
         int id = rand() % tetromino.size();
         blocks = tetromino[id];
         color = colors[id];
-        pos = { WIDTH / 2, 0 }; // старт по центру
+        pos = { WIDTH / 2, 0 }; // spawn in the middle top
     }
 
-    // Поворот фігури (90°)
+    // Rotate shape clockwise
     void rotate() {
         for (auto& b : blocks) {
             int tmp = b.x;
@@ -73,33 +72,36 @@ struct Shape {
     }
 };
 
-// Основний клас гри
-struct Game {
-    int board[HEIGHT][WIDTH]; // поле (клітинки з кольором або BLACK)
-    Shape current;            // поточна фігура
-    bool gameOver = false;    // чи закінчилась гра
-    int score = 0;            // рахунок
+// Main Game class
+tclass Game {
+private:
+    int board[HEIGHT][WIDTH]; // 2D array representing the game board
 
-    // Конструктор (очищає поле)
+public:
+    Shape current;            // current falling shape
+    bool gameOver = false;
+    int score = 0;
+
     Game() {
-        for (int i = 0;i < HEIGHT;i++)
-            for (int j = 0;j < WIDTH;j++)
+        // Initialize empty board
+        for (int i = 0; i < HEIGHT; i++)
+            for (int j = 0; j < WIDTH; j++)
                 board[i][j] = BLACK;
         current = Shape();
     }
 
-    // Перевірка зіткнень фігури з межами чи іншими блоками
+    // Check if shape collides with borders or other blocks
     bool checkCollision(Shape s) {
         for (auto b : s.blocks) {
             int nx = s.pos.x + b.x;
             int ny = s.pos.y + b.y;
-            if (nx < 0 || nx >= WIDTH || ny >= HEIGHT) return true; // вихід за межі
-            if (ny >= 0 && board[ny][nx] != BLACK) return true;     // блок зайнятий
+            if (nx < 0 || nx >= WIDTH || ny >= HEIGHT) return true;
+            if (ny >= 0 && board[ny][nx] != BLACK) return true;
         }
         return false;
     }
 
-    // Додає фігуру у поле (фіксує її)
+    // Merge the current shape into the board
     void mergeShape() {
         for (auto b : current.blocks) {
             int x = current.pos.x + b.x;
@@ -108,32 +110,30 @@ struct Game {
         }
     }
 
-    // Видаляє заповнені лінії та додає бали
+    // Clear completed lines and shift the board
     void clearLines() {
-        for (int i = HEIGHT - 1;i >= 0;i--) {
+        for (int i = HEIGHT - 1; i >= 0; i--) {
             bool full = true;
-            for (int j = 0;j < WIDTH;j++)
+            for (int j = 0; j < WIDTH; j++)
                 if (board[i][j] == BLACK) full = false;
             if (full) {
-                // Зсуваємо рядки вниз
-                for (int k = i;k > 0;k--)
-                    for (int j = 0;j < WIDTH;j++)
+                for (int k = i; k > 0; k--)
+                    for (int j = 0; j < WIDTH; j++)
                         board[k][j] = board[k - 1][j];
-                // Верхній рядок очищаємо
-                for (int j = 0;j < WIDTH;j++) board[0][j] = BLACK;
+                for (int j = 0; j < WIDTH; j++) board[0][j] = BLACK;
                 score += 100;
-                i++; // перевіряємо ряд знову
+                i++; // re-check same line after clearing
             }
         }
     }
 
-    // Створює нову фігуру
+    // Spawn a new random shape
     void spawn() {
         current = Shape();
         if (checkCollision(current)) gameOver = true;
     }
 
-    // Керування рухом
+    // Movement methods
     void moveLeft() {
         Shape tmp = current;
         tmp.pos.x--;
@@ -149,9 +149,9 @@ struct Game {
         tmp.pos.y++;
         if (!checkCollision(tmp)) current = tmp;
         else {
-            mergeShape();   // фіксуємо фігуру
-            clearLines();   // перевіряємо лінії
-            spawn();        // нова фігура
+            mergeShape();
+            clearLines();
+            spawn();
         }
     }
     void rotate() {
@@ -160,17 +160,17 @@ struct Game {
         if (!checkCollision(tmp)) current = tmp;
     }
 
-    // Малювання поля у консоль
+    // Draw board and current state
     void draw() {
         setCursor(0, 0);
         cout << "=== TETRIS ===   Score: " << score << "\n";
         cout << "Controls: A=Left D=Right W=Rotate S=Down Q=Quit K=Save L=Load\n\n";
 
-        for (int i = 0;i < HEIGHT;i++) {
+        for (int i = 0; i < HEIGHT; i++) {
             cout << "|";
-            for (int j = 0;j < WIDTH;j++) {
+            for (int j = 0; j < WIDTH; j++) {
                 int cell = board[i][j];
-                // малюємо поточну фігуру
+                // Check if current shape occupies this cell
                 for (auto b : current.blocks) {
                     int x = current.pos.x + b.x;
                     int y = current.pos.y + b.y;
@@ -181,28 +181,27 @@ struct Game {
                 }
                 if (cell != BLACK) {
                     SetConsoleTextAttribute(hConsole, cell);
-                    cout << "[]"; // блок
+                    cout << "[]";
                     SetConsoleTextAttribute(hConsole, WHITE);
                 }
                 else {
-                    cout << " ."; // порожнє місце
+                    cout << " .";
                 }
             }
             cout << "|\n";
         }
-        // нижня межа
-        for (int j = 0;j < WIDTH * 2 + 2;j++) cout << "-";
+
+        for (int j = 0; j < WIDTH * 2 + 2; j++) cout << "-";
         cout << "\n";
     }
 
-    // ======= ЗБЕРЕЖЕННЯ ГРИ У ФАЙЛ =======
+    // Save current game state to file
     void saveToFile(string filename) {
         ofstream fout(filename);
         if (!fout) return;
 
-        fout << score << "\n"; // зберігаємо рахунок
+        fout << score << "\n";
 
-        // поле
         for (int i = 0; i < HEIGHT; i++) {
             for (int j = 0; j < WIDTH; j++) {
                 fout << board[i][j] << " ";
@@ -210,7 +209,6 @@ struct Game {
             fout << "\n";
         }
 
-        // поточна фігура
         fout << current.pos.x << " " << current.pos.y << " " << current.color << "\n";
         for (auto b : current.blocks) {
             fout << b.x << " " << b.y << "\n";
@@ -218,19 +216,17 @@ struct Game {
         fout.close();
     }
 
-    // ======= ЗАВАНТАЖЕННЯ ГРИ З ФАЙЛА =======
+    // Load game state from file
     void loadFromFile(string filename) {
         ifstream fin(filename);
         if (!fin) return;
 
         fin >> score;
 
-        // поле
         for (int i = 0; i < HEIGHT; i++)
             for (int j = 0; j < WIDTH; j++)
                 fin >> board[i][j];
 
-        // поточна фігура
         fin >> current.pos.x >> current.pos.y >> current.color;
         current.blocks.clear();
         for (int k = 0; k < 4; k++) {
@@ -247,17 +243,17 @@ int main() {
     Game game;
     int tick = 0;
 
-    // Ховаємо курсор у консолі
+    // Hide console cursor for cleaner look
     CONSOLE_CURSOR_INFO cursorInfo;
     GetConsoleCursorInfo(hConsole, &cursorInfo);
     cursorInfo.bVisible = false;
     SetConsoleCursorInfo(hConsole, &cursorInfo);
 
-    // Основний цикл гри
+    // Main game loop
     while (!game.gameOver) {
         game.draw();
 
-        // Керування клавішами
+        // Handle keyboard input
         if (_kbhit()) {
             char cmd = _getch();
             if (cmd == 'a' || cmd == 'A') game.moveLeft();
@@ -269,13 +265,14 @@ int main() {
             else if (cmd == 'q' || cmd == 'Q') break;
         }
 
-        Sleep(50); // затримка
+        Sleep(50);
         tick++;
-        if (tick % 6 == 0) { // автоматичне падіння фігури
+        if (tick % 6 == 0) {
             game.moveDown();
         }
     }
 
+    // End of game message
     setCursor(0, HEIGHT + 5);
     cout << "=== GAME OVER ===\n";
     cout << "Your Score: " << game.score << "\n";
