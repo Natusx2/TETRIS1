@@ -73,7 +73,7 @@ public:
 };
 
 // Main Game class
-tclass Game {
+class Game {
 private:
     int board[HEIGHT][WIDTH]; // 2D array representing the game board
 
